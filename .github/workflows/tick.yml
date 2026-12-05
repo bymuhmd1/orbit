@@ -1,0 +1,50 @@
+name: tick
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'      # every 5 minutes: deliver new items + due radars
+    - cron: '17 4 * * *'       # daily: heartbeat + verification
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: orbit-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: wake the bot
+        env:
+          TICK_SECRET: ${{ secrets.TICK_SECRET }}
+          TICK_URL: ${{ vars.TICK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TICK_URL:-}" ]; then echo "TICK_URL variable is not set"; exit 1; fi
+          code=$(curl -sS -m 120 -o /tmp/out.json -w '%{http_code}' \
+            -X POST "$TICK_URL/api/tick" \
+            -H "x-tick-secret: $TICK_SECRET" \
+            -H 'content-type: application/json' -d '{}' || echo 000)
+          echo "HTTP $code"
+          head -c 1500 /tmp/out.json || true
+          echo
+          test "$code" = "200"
+
+  heartbeat:
+    if: github.event.schedule == '17 4 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: keep the schedule alive
+        run: |
+          set -euo pipefail
+          printf 'heartbeat %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > HEARTBEAT.md
+          git config user.name  orbit-bot
+          git config user.email orbit-bot@users.noreply.github.com
+          git add HEARTBEAT.md
+          git commit -m "heartbeat $(date -u +%F)" || echo "nothing to commit"
+          git push

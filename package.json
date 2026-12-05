@@ -1,0 +1,12 @@
+{
+  "name": "orbit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Orbit — Telegram radars + daily personal feed. Arabic, single-owner lock, free sources only.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "smoke": "node scripts/smoke.mjs",
+    "digest": "node scripts/preview.mjs"
+  }
+}
