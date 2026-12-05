@@ -87,8 +87,10 @@ t('instant message lists items', () => {
 });
 t('help, schedule and radar list render', () => {
   assert.match(helpText(), /\/status/);
-  assert.match(scheduleText(), /10:00/);
+  assert.match(scheduleText(), /مفيش إصدارات مجدولة/);
+  assert.match(scheduleText(), /\/now/);
   assert.doesNotMatch(scheduleText(), /الفيد الشخصي/);
+  assert.doesNotMatch(radarsText(), /21:00/);
   assert.match(radarsText(), /grants/);
 });
 t('escapes html in user-visible text', () => {
