@@ -1,74 +1,45 @@
-// POST /api/feed - push a ready-made feed into the owner's Telegram chat.
-// Auth: header x-feed-secret must match FEED_SECRET.
 import { loadState } from '../lib/store.js';
-import { chunk, tgCall } from '../lib/tg.js';
+import { sendLong } from '../lib/tg.js';
 
-const MAX_CHARS = 20000;
-
-function parseBody(body) {
-  if (!body) return {};
-  if (typeof body === 'object') return body;
-  try {
-    return JSON.parse(String(body));
-  } catch (e) {
-    return {};
-  }
-}
-
+// Delivery endpoint for the MAVEN Personal Social Intelligence agent: it posts a
+// finished edition here and Orbit delivers it to the owner's chat, split into
+// Telegram-sized messages. Auth is the x-feed-secret header (FEED_SECRET).
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
-    res.status(405).json({ ok: false, error: 'POST only' });
+    res.status(405).json({ ok: false, error: 'method not allowed' });
     return;
   }
-
   const secret = process.env.FEED_SECRET || '';
   const got = req.headers['x-feed-secret'] || '';
   if (!secret || got !== secret) {
     res.status(401).json({ ok: false, error: 'unauthorized' });
     return;
   }
-
-  const body = parseBody(req.body);
-  const text = String(body.text || '').trim();
+  let body = req.body;
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body); } catch { body = null; }
+  }
+  const text = typeof body?.text === 'string' ? body.text.trim() : '';
   if (!text) {
-    res.status(400).json({ ok: false, error: 'text required' });
+    res.status(400).json({ ok: false, error: 'text is required' });
     return;
   }
-  if (text.length > MAX_CHARS) {
-    res.status(413).json({ ok: false, error: 'text too long', max: MAX_CHARS });
-    return;
-  }
-
-  let state;
   try {
-    state = await loadState();
-  } catch (e) {
-    res.status(500).json({ ok: false, error: 'state load failed', detail: String(e && e.message || e) });
-    return;
-  }
-
-  const chatId = state && state.owner;
-  if (!chatId) {
-    res.status(409).json({ ok: false, error: 'no owner chat registered' });
-    return;
-  }
-
-  const parts = chunk(text);
-  const ids = [];
-  try {
-    for (let i = 0; i < parts.length; i++) {
-      const body = parts.length > 1 ? `${parts[i]}\n\n(${i + 1}/${parts.length})` : parts[i];
-      const sent = await tgCall('sendMessage', {
-        chat_id: chatId,
-        text: body,
-        disable_web_page_preview: true,
-      });
-      ids.push(sent && sent.message_id);
+    const state = await loadState();
+    if (!state.owner) {
+      res.status(409).json({ ok: false, error: 'no owner is bound to the bot yet' });
+      return;
     }
+    let ids;
+    try {
+      ids = await sendLong(state.owner, text);
+    } catch (e) {
+      // A malformed HTML entity in the edition should not lose the message.
+      if (!/parse entities|can't parse|unsupported start tag/i.test(String(e?.message || e))) throw e;
+      ids = await sendLong(state.owner, text, { parse_mode: undefined });
+    }
+    res.status(200).json({ ok: true, parts: ids.length, message_ids: ids });
   } catch (e) {
-    res.status(502).json({ ok: false, error: String(e && e.message || e), sent: ids });
-    return;
+    res.status(500).json({ ok: false, error: String(e?.message || e) });
   }
-
-  res.status(200).json({ ok: true, parts: parts.length, message_ids: ids, chars: text.length });
 }
