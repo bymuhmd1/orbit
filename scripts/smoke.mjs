@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { parseFeed, stripHtml, decode } from '../lib/rss.js';
 import { classify, scoreItem, itemKeys, titleKey } from '../lib/classify.js';
-import { buildDigest, buildInstant, buildDailyFeed, helpText, scheduleText, radarsText } from '../lib/format.js';
+import { buildDigest, buildInstant, helpText, scheduleText, radarsText } from '../lib/format.js';
 import { chunk, esc } from '../lib/tg.js';
-import { RADAR_BY_KEY, WEEKLY } from '../lib/radars.js';
+import { RADAR_BY_KEY, RADARS, WEEKLY } from '../lib/radars.js';
 import { SOURCES } from '../lib/sources.js';
 import { localParts, ymd } from '../lib/time.js';
 
@@ -85,15 +85,10 @@ t('digest handles an empty week', () => {
 t('instant message lists items', () => {
   assert.match(buildInstant(RADAR_BY_KEY.grants, sample), /جديد/);
 });
-t('daily feed groups by radar', () => {
-  const s = buildDailyFeed(sample);
-  assert.match(s, /الفيد الشخصي/);
-  assert.match(s, /حرفة/);
-  assert.match(s, /الرادارات المتخصصة/);
-});
 t('help, schedule and radar list render', () => {
   assert.match(helpText(), /\/status/);
-  assert.match(scheduleText(), /21:00/);
+  assert.match(scheduleText(), /10:00/);
+  assert.doesNotMatch(scheduleText(), /الفيد الشخصي/);
   assert.match(radarsText(), /grants/);
 });
 t('escapes html in user-visible text', () => {
@@ -110,9 +105,10 @@ t('long messages split under the telegram limit', () => {
 });
 
 console.log('config');
-t('eight weekly radars plus the daily feed', () => {
+t('eight weekly radars and no personal feed', () => {
   assert.equal(WEEKLY.length, 8);
-  assert.equal(RADAR_BY_KEY.feed.weekday, null);
+  assert.equal(RADARS.length, 8);
+  assert.equal(RADAR_BY_KEY.feed, undefined);
   const slots = WEEKLY.map((r) => `${r.weekday}-${r.hour}`);
   assert.equal(new Set(slots).size, slots.length, 'no two radars share a slot');
   for (const r of WEEKLY) assert.ok(r.weekday >= 0 && r.weekday <= 6 && r.hour >= 0 && r.hour <= 23, r.key);

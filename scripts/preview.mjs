@@ -4,7 +4,7 @@ import { SOURCES } from '../lib/sources.js';
 import { fetchAllSources } from '../lib/fetch.js';
 import { classify } from '../lib/classify.js';
 import { RADARS, RADAR_BY_KEY, WEEKLY } from '../lib/radars.js';
-import { buildDigest, buildDailyFeed } from '../lib/format.js';
+import { buildDigest } from '../lib/format.js';
 import { titleKey } from '../lib/classify.js';
 
 const { items, health } = await fetchAllSources(SOURCES);
