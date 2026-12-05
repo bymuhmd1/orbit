@@ -153,6 +153,11 @@ export default async function handler(req, res) {
     } else {
       await sendMessage(chatId, 'مش أمر معروف. /help');
     }
+    // opportunistic catch-up: if the scheduler has been quiet, run a tick now
+    const last = state.stats?.lastTickAt ? Date.parse(state.stats.lastTickAt) : 0;
+    if (!state.paused && Date.now() - last > 10 * 60e3) {
+      try { await runTick(); } catch (e) { console.error('opportunistic tick failed', e?.message); }
+    }
     res.status(200).json({ ok: true });
   } catch (e) {
     console.error('telegram handler failed', e);
