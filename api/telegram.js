@@ -1,7 +1,7 @@
 import { loadState, saveState } from '../lib/store.js';
 import { sendLong, sendMessage, esc } from '../lib/tg.js';
 import { helpText, radarsText, scheduleText } from '../lib/format.js';
-import { radarNow, feedNow } from '../lib/engine.js';
+import { radarNow, feedNow, runTick } from '../lib/engine.js';
 import { RADAR_BY_KEY, ALIASES, WEEKLY } from '../lib/radars.js';
 import { ymd, localParts, arDate, hhmm, AR_DAYS } from '../lib/time.js';
 import { SOURCES } from '../lib/sources.js';
@@ -145,6 +145,9 @@ export default async function handler(req, res) {
       await sendMessage(chatId, 'بجهّز الفيد…');
       const { text: body } = await feedNow();
       await sendLong(chatId, body);
+    } else if (cmd === '/tick') {
+      const out = await runTick();
+      await sendMessage(chatId, `شغّلت دورة: ${out.collected} عنصر · ${out.fresh} جديد · أرسلت ${out.instant.length + out.digests.length + (out.feed ? 1 : 0)} رسالة${out.errors.length ? ` · أخطاء: ${esc(out.errors.join(' | ').slice(0, 120))}` : ''}`);
     } else if (cmd === '/test') {
       await sendLong(chatId, `✅ الاختبار وصل ${arDate()} ${hhmm()}`);
     } else {
